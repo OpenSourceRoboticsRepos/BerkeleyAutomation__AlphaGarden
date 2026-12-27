@@ -1,0 +1,29 @@
+# Demo of the seed placement and the pruning policies of AlphaGardenSim, on the CPU and without a display.
+#
+#   docker build -f docker/Dockerfile.demo -t osrr/berkeleyautomation__alphagarden:demo .
+#   docker run --rm osrr/berkeleyautomation__alphagarden:demo
+#
+# or docker/run_demo.sh. The policies run in the simulator of the authors' branch IRCA_REPRO (February 2021),
+# which docker/fetch_icra_code.sh downloads at a fixed commit; the seed placement runs in the simulator of this branch.
+FROM python:3.11-slim-bookworm
+
+RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+RUN pip install --no-cache-dir torch==2.5.1 --index-url https://download.pytorch.org/whl/cpu \
+    && pip install --no-cache-dir numpy==1.26.4 numba==0.60.0 matplotlib==3.7.5 \
+       opencv-python-headless==4.5.5.64 gym==0.26.2
+
+COPY docker/fetch_icra_code.sh /opt/fetch_icra_code.sh
+RUN bash /opt/fetch_icra_code.sh /opt/icra2021
+COPY Simulator /opt/master/Simulator
+COPY Learning /opt/master/Learning
+COPY docker /opt/replication
+COPY docker/soil_moisture_stub.py /opt/master/Simulator/simulator/soil_moisture.py
+
+RUN useradd -m -u 1000 user
+ENV MPLBACKEND=Agg OMP_NUM_THREADS=1 PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 \
+    NUMBA_CACHE_DIR=/home/user/numba \
+    PYTHONPATH=/opt/icra2021/Simulator:/opt/icra2021/Learning:/opt/icra2021/Learning/gym_simalphagarden/agenv:/opt/icra2021/Learning/gym_simalphagarden/wrapper:/opt/replication
+WORKDIR /opt/replication
+USER user
+CMD ["python", "demo.py"]

@@ -1,0 +1,24 @@
+# Image for the full experiments (simulation on the CPU, training on an NVIDIA GPU).
+# Build from the repository root:
+#   docker build -f docker/Dockerfile.train -t osrr/berkeleyautomation__alphagarden:train .
+# Then see docker/full_run.sh
+FROM pytorch/pytorch:2.5.1-cuda12.4-cudnn9-runtime
+
+RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+RUN pip install --no-cache-dir numpy==1.26.4 numba==0.60.0 matplotlib==3.7.5 \
+    opencv-python-headless==4.5.5.64 gym==0.26.2 scipy==1.11.4
+
+COPY docker/fetch_icra_code.sh /opt/fetch_icra_code.sh
+RUN bash /opt/fetch_icra_code.sh /opt/icra2021
+COPY Simulator /opt/master/Simulator
+COPY Learning /opt/master/Learning
+COPY docker /opt/replication
+COPY docker/soil_moisture_stub.py /opt/master/Simulator/simulator/soil_moisture.py
+
+RUN useradd -m -u 1000 user
+ENV MPLBACKEND=Agg OMP_NUM_THREADS=1 NUMBA_CACHE_DIR=/tmp/numba PYTHONUNBUFFERED=1 \
+    PYTHONPATH=/opt/icra2021/Simulator:/opt/icra2021/Learning:/opt/icra2021/Learning/gym_simalphagarden/agenv:/opt/icra2021/Learning/gym_simalphagarden/wrapper:/opt/replication
+WORKDIR /opt/replication
+USER user
+CMD ["bash"]
